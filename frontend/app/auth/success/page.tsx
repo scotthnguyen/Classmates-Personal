@@ -1,21 +1,38 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
+import { useSession } from "next-auth/react"
 import { Card } from "@/components/ui/card"
 import { CheckCircle2, Sparkles } from "lucide-react"
 
+type Sparkle = {
+  left: string
+  top: string
+  animationDelay: string
+  animationDuration: string
+}
+
 export default function SuccessPage() {
   const router = useRouter()
+  const { status } = useSession()
   const [dots, setDots] = useState(0)
 
+  // Only render sparkles after the component mounts (client-side)
+  const [sparkles, setSparkles] = useState<Sparkle[] | null>(null)
+
   useEffect(() => {
-    // Animate dots
+    // guard: don't let people type /auth/success manually
+    if (status === "unauthenticated") {
+      router.replace("/auth")
+      return
+    }
+    if (status !== "authenticated") return
+
     const dotInterval = setInterval(() => {
       setDots((prev) => (prev + 1) % 4)
     }, 300)
 
-    // Redirect to onboarding after animation
     const redirectTimeout = setTimeout(() => {
       router.push("/onboarding")
     }, 2500)
@@ -24,22 +41,32 @@ export default function SuccessPage() {
       clearInterval(dotInterval)
       clearTimeout(redirectTimeout)
     }
-  }, [router])
+  }, [router, status])
+
+  useEffect(() => {
+    // generate deterministic-ish sparkles on the client after mount
+    const s: Sparkle[] = Array.from({ length: 8 }).map(() => ({
+      left: `${Math.random() * 100}%`,
+      top: `${Math.random() * 100}%`,
+      animationDelay: `${Math.random()}s`,
+      animationDuration: "2s",
+    }))
+    setSparkles(s)
+  }, [])
 
   return (
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <Card className="p-12 max-w-md w-full space-y-8 text-center relative overflow-hidden">
-        {/* Subtle confetti-style animation with sparkles */}
         <div className="absolute inset-0 pointer-events-none">
-          {[...Array(8)].map((_, i) => (
+          {sparkles?.map((s, i) => (
             <Sparkles
               key={i}
               className="absolute size-4 text-primary/30 animate-ping"
               style={{
-                left: `${Math.random() * 100}%`,
-                top: `${Math.random() * 100}%`,
-                animationDelay: `${Math.random() * 1}s`,
-                animationDuration: "2s",
+                left: s.left,
+                top: s.top,
+                animationDelay: s.animationDelay,
+                animationDuration: s.animationDuration,
               }}
             />
           ))}
@@ -53,8 +80,12 @@ export default function SuccessPage() {
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold">Verification Successful!</h1>
-            <p className="text-muted-foreground">Setting up your account{".".repeat(dots)}</p>
+            <h1 className="text-2xl font-bold">
+              {status === "authenticated" ? "Verification Successful!" : "Checking session..."}
+            </h1>
+            <p className="text-muted-foreground">
+              {status === "authenticated" ? `Setting up your account${".".repeat(dots)}` : "Please wait..."}
+            </p>
           </div>
         </div>
       </Card>

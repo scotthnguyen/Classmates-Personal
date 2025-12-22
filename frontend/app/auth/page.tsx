@@ -1,35 +1,36 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
+import { useSearchParams } from "next/navigation"
+import { signIn } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Users, Chrome, AlertCircle } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
 export default function AuthPage() {
-  const router = useRouter()
+  const searchParams = useSearchParams()
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
 
+  useEffect(() => {
+    // NextAuth sends ?error=AccessDenied when our backend signIn() callback returns false
+    const err = searchParams.get("error")
+    if (err === "AccessDenied") {
+      setError("Only @ucsb.edu email addresses are allowed atç this time.")
+      setIsLoading(false)
+    }
+  }, [searchParams])
+
   const handleGoogleSignIn = async () => {
-    setIsLoading(true)
-    setError("")
+  setIsLoading(true)
+  setError("")
 
-    // Simulate Google sign in
-    setTimeout(() => {
-      // Check if email is @ucsb.edu (mock validation)
-      const mockEmail = "student@ucsb.edu" // In real app, this comes from Google OAuth
-
-      if (mockEmail.endsWith("@ucsb.edu")) {
-        router.push("/auth/success")
-      } else {
-        setError("Only @ucsb.edu email addresses are allowed at this time.")
-        setIsLoading(false)
-      }
-    }, 1500)
-  }
+  await signIn("google", {
+    callbackUrl: "/auth/success",
+  })
+}
 
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">

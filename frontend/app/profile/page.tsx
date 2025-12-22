@@ -9,6 +9,8 @@ import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Users, Settings, LogOut, Shield, Bell, User, ChevronRight, Home, MessageCircle, Calendar } from "lucide-react"
+import { signOut, useSession } from "next-auth/react"
+
 
 export default function ProfilePage() {
   const [settings, setSettings] = useState({
@@ -237,7 +239,11 @@ export default function ProfilePage() {
 
         {/* Logout */}
         <Card className="p-4">
-          <Button variant="ghost" className="w-full justify-start text-destructive hover:text-destructive">
+          <Button 
+            variant="ghost" 
+            className="w-full justify-start text-destructive hover:text-destructive"
+              onClick={() => signOut({ callbackUrl: "/auth" })}
+              >
             <LogOut className="mr-2 size-4" />
             Log out
           </Button>
