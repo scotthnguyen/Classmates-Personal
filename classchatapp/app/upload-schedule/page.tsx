@@ -8,12 +8,14 @@ import Tesseract from "tesseract.js"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Users, Upload, ImageIcon, X, Plus, Pencil, AlertCircle } from "lucide-react"
+import { Users, Upload, ImageIcon, X, Plus, Pencil, AlertCircle, LogOut } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { UCSB_SUBJECTS } from "@/lib/ucsbSubjects"
+import { signOut } from "next-auth/react"
+
 
 
 
@@ -179,6 +181,14 @@ export default function UploadSchedulePage() {
             </div>
             <span className="font-semibold text-lg">ClassMates</span>
           </div>
+          <Button
+            variant="ghost"
+            onClick={() => signOut({ callbackUrl: "/auth" })}
+            className="gap-2"
+          >
+            <LogOut className="size-4" />
+            Log out
+          </Button>
         </div>
 
         <div className="space-y-6">
