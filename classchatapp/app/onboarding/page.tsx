@@ -9,6 +9,8 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Users, ChevronRight, ChevronLeft } from "lucide-react"
+import { useEffect } from "react"
+
 
 const avatarIcons = ["👤", "🎓", "📚", "🧑‍💻", "🧠", "⚡", "🌟", "🎯"]
 const majors = [
@@ -26,6 +28,7 @@ const majors = [
 export default function OnboardingPage() {
   const router = useRouter()
   const [step, setStep] = useState(1)
+  const [checkingProfile, setCheckingProfile] = useState(true)
   const [formData, setFormData] = useState({
     displayName: `Student${Math.floor(Math.random() * 9999)}`,
     avatar: avatarIcons[0],
@@ -35,14 +38,55 @@ export default function OnboardingPage() {
     showAvailability: true,
   })
 
-  const handleNext = () => {
-    if (step < 3) {
-      setStep(step + 1)
-    } else {
-      // Complete onboarding
-      router.push("/upload-schedule")
+  useEffect(() => {
+  const checkProfile = async () => {
+    try {
+      const res = await fetch("/api/profile", { cache: "no-store" })
+      if (!res.ok) {
+        setCheckingProfile(false)
+        return
+      }
+
+      const { profile } = await res.json()
+
+      if (profile) {
+        router.replace("/upload-schedule") // replace avoids back button going to onboarding
+        return
+      }
+
+      setCheckingProfile(false)
+    } catch {
+      setCheckingProfile(false)
     }
   }
+
+  checkProfile()
+}, [router])
+
+
+
+
+ const handleNext = async () => {
+  if (step < 3) {
+    setStep(step + 1)
+    return
+  }
+
+  const res = await fetch("/api/profile", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(formData),
+  })
+
+  if (!res.ok) {
+    const error = await res.json()
+    console.error("Failed to save profile:", error)
+    return
+  }
+
+  router.push("/upload-schedule")
+}
+
 
   const handleBack = () => {
     if (step > 1) {
@@ -57,6 +101,14 @@ export default function OnboardingPage() {
     const randomNoun = nouns[Math.floor(Math.random() * nouns.length)]
     const randomNum = Math.floor(Math.random() * 999)
     setFormData({ ...formData, displayName: `${randomAdj}${randomNoun}${randomNum}` })
+  }
+
+  if (checkingProfile) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-sm text-muted-foreground">Loading...</div>
+      </div>
+    )
   }
 
   return (
