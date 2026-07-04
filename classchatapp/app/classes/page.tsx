@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -10,50 +10,44 @@ import { Users, MessageCircle, Clock, Calendar, Plus, Home, Settings } from "luc
 
 interface ClassData {
   id: string
-  code: string
-  name: string
-  section: string
-  days: string
-  time: string
+  courseCode: string
+  section: string | null
+  days: string | null
+  time: string | null
+  chatRoomId: string | null
   classmateCount: number
-  hasChatGroup: boolean
 }
 
-const mockClasses: ClassData[] = [
-  {
-    id: "1",
-    code: "CMPSC 130A",
-    name: "Data Structures and Algorithms I",
-    section: "Lec 1",
-    days: "MWF",
-    time: "10:00-10:50 AM",
-    classmateCount: 23,
-    hasChatGroup: true,
-  },
-  {
-    id: "2",
-    code: "MATH 4B",
-    name: "Differential Equations",
-    section: "Lec 2",
-    days: "TR",
-    time: "2:00-3:15 PM",
-    classmateCount: 15,
-    hasChatGroup: true,
-  },
-  {
-    id: "3",
-    code: "ECON 10A",
-    name: "Intermediate Microeconomics",
-    section: "Lec 3",
-    days: "MWF",
-    time: "1:00-1:50 PM",
-    classmateCount: 8,
-    hasChatGroup: false,
-  },
-]
+const DAYS_TODAY: Record<number, string[]> = {
+  0: ["SUN"],
+  1: ["M"],
+  2: ["T"],
+  3: ["W"],
+  4: ["R"],
+  5: ["F"],
+  6: ["SAT"],
+}
+
+function isTodayClass(days: string | null): boolean {
+  if (!days) return false
+  const todayLetters = DAYS_TODAY[new Date().getDay()] ?? []
+  return todayLetters.some((l) => days.includes(l))
+}
 
 export default function ClassesPage() {
+  const [classes, setClasses] = useState<ClassData[]>([])
+  const [loading, setLoading] = useState(true)
   const [selectedTab, setSelectedTab] = useState("all")
+
+  useEffect(() => {
+    fetch("/api/classes")
+      .then((r) => r.json())
+      .then((data) => setClasses(data.classes ?? []))
+      .finally(() => setLoading(false))
+  }, [])
+
+  const activeChats = classes.filter((c) => c.chatRoomId)
+  const todayClasses = classes.filter((c) => isTodayClass(c.days))
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0">
@@ -91,7 +85,7 @@ export default function ClassesPage() {
                 <Calendar className="size-5 text-primary" />
               </div>
               <div>
-                <div className="text-2xl font-bold">{mockClasses.length}</div>
+                <div className="text-2xl font-bold">{loading ? "—" : classes.length}</div>
                 <div className="text-sm text-muted-foreground">Classes</div>
               </div>
             </div>
@@ -102,7 +96,9 @@ export default function ClassesPage() {
                 <Users className="size-5 text-primary" />
               </div>
               <div>
-                <div className="text-2xl font-bold">{mockClasses.reduce((sum, c) => sum + c.classmateCount, 0)}</div>
+                <div className="text-2xl font-bold">
+                  {loading ? "—" : classes.reduce((sum, c) => sum + c.classmateCount, 0)}
+                </div>
                 <div className="text-sm text-muted-foreground">Classmates</div>
               </div>
             </div>
@@ -113,154 +109,56 @@ export default function ClassesPage() {
                 <MessageCircle className="size-5 text-primary" />
               </div>
               <div>
-                <div className="text-2xl font-bold">{mockClasses.filter((c) => c.hasChatGroup).length}</div>
+                <div className="text-2xl font-bold">{loading ? "—" : activeChats.length}</div>
                 <div className="text-sm text-muted-foreground">Active chats</div>
               </div>
             </div>
           </Card>
         </div>
 
-        {/* Tabs for filtering */}
-        <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="all">All classes</TabsTrigger>
-            <TabsTrigger value="active">Active chats</TabsTrigger>
-            <TabsTrigger value="today">Today</TabsTrigger>
-          </TabsList>
+        {loading ? (
+          <div className="flex items-center justify-center py-20">
+            <div className="size-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : classes.length === 0 ? (
+          <Card className="p-12 text-center space-y-4">
+            <p className="text-muted-foreground text-lg">No classes yet.</p>
+            <Button asChild>
+              <Link href="/upload-schedule">
+                <Plus className="mr-2 size-4" />
+                Upload your schedule
+              </Link>
+            </Button>
+          </Card>
+        ) : (
+          <Tabs value={selectedTab} onValueChange={setSelectedTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="all">All classes</TabsTrigger>
+              <TabsTrigger value="active">Active chats</TabsTrigger>
+              <TabsTrigger value="today">Today</TabsTrigger>
+            </TabsList>
 
-          <TabsContent value="all" className="space-y-4">
-            {mockClasses.map((classData) => (
-              <Card key={classData.id} className="p-6 hover:shadow-md transition-shadow">
-                <div className="space-y-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="space-y-2 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="outline" className="font-mono font-semibold text-sm">
-                          {classData.code}
-                        </Badge>
-                        <Badge variant="secondary" className="text-xs">
-                          {classData.section}
-                        </Badge>
-                      </div>
-                      <h3 className="font-semibold text-lg leading-tight">{classData.name}</h3>
-                      <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                        <div className="flex items-center gap-1.5">
-                          <Calendar className="size-4" />
-                          <span>{classData.days}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Clock className="size-4" />
-                          <span>{classData.time}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Users className="size-4" />
-                          <span>{classData.classmateCount} classmates</span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-3 pt-2">
-                    {classData.hasChatGroup ? (
-                      <Button asChild>
-                        <Link href={`/chat/${classData.id}`}>
-                          <MessageCircle className="mr-2 size-4" />
-                          Open chat
-                        </Link>
-                      </Button>
-                    ) : (
-                      <Button asChild>
-                        <Link href={`/chat/${classData.id}`}>
-                          <Plus className="mr-2 size-4" />
-                          Create group chat
-                        </Link>
-                      </Button>
-                    )}
-                    <Button variant="outline" asChild className="bg-transparent">
-                      <Link href={`/classes/${classData.id}`}>View details</Link>
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </TabsContent>
-
-          <TabsContent value="active" className="space-y-4">
-            {mockClasses
-              .filter((c) => c.hasChatGroup)
-              .map((classData) => (
-                <Card key={classData.id} className="p-6 hover:shadow-md transition-shadow">
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-2 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="font-mono font-semibold text-sm">
-                            {classData.code}
-                          </Badge>
-                          <Badge variant="secondary" className="text-xs">
-                            {classData.section}
-                          </Badge>
-                        </div>
-                        <h3 className="font-semibold text-lg leading-tight">{classData.name}</h3>
-                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                          <div className="flex items-center gap-1.5">
-                            <Users className="size-4" />
-                            <span>{classData.classmateCount} classmates</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Button asChild className="w-full sm:w-auto">
-                      <Link href={`/chat/${classData.id}`}>
-                        <MessageCircle className="mr-2 size-4" />
-                        Open chat
-                      </Link>
-                    </Button>
-                  </div>
-                </Card>
+            <TabsContent value="all" className="space-y-4">
+              {classes.map((cls) => (
+                <ClassCard key={cls.id} cls={cls} />
               ))}
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="today" className="space-y-4">
-            {mockClasses
-              .filter((c) => c.days.includes("M") || c.days.includes("W") || c.days.includes("F"))
-              .map((classData) => (
-                <Card key={classData.id} className="p-6 hover:shadow-md transition-shadow">
-                  <div className="space-y-4">
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="space-y-2 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant="outline" className="font-mono font-semibold text-sm">
-                            {classData.code}
-                          </Badge>
-                          <Badge variant="secondary" className="text-xs">
-                            {classData.section}
-                          </Badge>
-                        </div>
-                        <h3 className="font-semibold text-lg leading-tight">{classData.name}</h3>
-                        <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-                          <div className="flex items-center gap-1.5">
-                            <Clock className="size-4" />
-                            <span>{classData.time}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {classData.hasChatGroup && (
-                      <Button asChild className="w-full sm:w-auto">
-                        <Link href={`/chat/${classData.id}`}>
-                          <MessageCircle className="mr-2 size-4" />
-                          Open chat
-                        </Link>
-                      </Button>
-                    )}
-                  </div>
-                </Card>
+            <TabsContent value="active" className="space-y-4">
+              {activeChats.map((cls) => (
+                <ClassCard key={cls.id} cls={cls} />
               ))}
-          </TabsContent>
-        </Tabs>
+            </TabsContent>
+
+            <TabsContent value="today" className="space-y-4">
+              {todayClasses.length === 0 ? (
+                <p className="text-muted-foreground text-sm px-1">No classes scheduled for today.</p>
+              ) : (
+                todayClasses.map((cls) => <ClassCard key={cls.id} cls={cls} />)
+              )}
+            </TabsContent>
+          </Tabs>
+        )}
       </div>
 
       {/* Mobile bottom navigation */}
@@ -281,7 +179,7 @@ export default function ClassesPage() {
             <span className="text-xs font-medium">Classes</span>
           </Link>
           <Link
-            href="/chat/1"
+            href="/classes"
             className="flex flex-col items-center justify-center gap-1 text-muted-foreground hover:bg-accent transition-colors"
           >
             <MessageCircle className="size-5" />
@@ -297,5 +195,64 @@ export default function ClassesPage() {
         </div>
       </nav>
     </div>
+  )
+}
+
+function ClassCard({ cls }: { cls: ClassData }) {
+  return (
+    <Card className="p-6 hover:shadow-md transition-shadow">
+      <div className="space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div className="space-y-2 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="font-mono font-semibold text-sm">
+                {cls.courseCode}
+              </Badge>
+              {cls.section && (
+                <Badge variant="secondary" className="text-xs">
+                  {cls.section}
+                </Badge>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+              {cls.days && (
+                <div className="flex items-center gap-1.5">
+                  <Calendar className="size-4" />
+                  <span>{cls.days}</span>
+                </div>
+              )}
+              {cls.time && (
+                <div className="flex items-center gap-1.5">
+                  <Clock className="size-4" />
+                  <span>{cls.time}</span>
+                </div>
+              )}
+              <div className="flex items-center gap-1.5">
+                <Users className="size-4" />
+                <span>{cls.classmateCount} classmate{cls.classmateCount !== 1 ? "s" : ""}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          {cls.chatRoomId ? (
+            <Button asChild>
+              <Link href={`/chat/${cls.chatRoomId}`}>
+                <MessageCircle className="mr-2 size-4" />
+                Open chat
+              </Link>
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link href={`/chat/${cls.id}`}>
+                <Plus className="mr-2 size-4" />
+                Create group chat
+              </Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
   )
 }

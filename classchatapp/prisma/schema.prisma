@@ -18,6 +18,8 @@ model User {
   accounts      Account[]
   sessions      Session[]
   profile       Profile?
+  enrollments   Enrollment[]
+  messages      Message[]
 
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
@@ -73,4 +75,48 @@ model Profile {
 
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+model Class {
+  id          String       @id @default(cuid())
+  courseCode  String       @unique
+  section     String?
+  days        String?
+  time        String?
+  chatRoom    ChatRoom?
+  enrollments Enrollment[]
+  createdAt   DateTime     @default(now())
+}
+
+model Enrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  classId    String
+  enrolledAt DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  class      Class    @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, classId])
+  @@index([userId])
+  @@index([classId])
+}
+
+model ChatRoom {
+  id        String    @id @default(cuid())
+  classId   String    @unique
+  class     Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  messages  Message[]
+  createdAt DateTime  @default(now())
+}
+
+model Message {
+  id         String   @id @default(cuid())
+  chatRoomId String
+  userId     String
+  content    String
+  createdAt  DateTime @default(now())
+  chatRoom   ChatRoom @relation(fields: [chatRoomId], references: [id], onDelete: Cascade)
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([chatRoomId, createdAt])
 }

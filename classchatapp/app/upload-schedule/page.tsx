@@ -157,10 +157,27 @@ export default function UploadSchedulePage() {
     setParseError("")
   }
 
-  const handleContinue = () => {
-    // For now, just go forward.
-    // Later: save to localStorage or DB before pushing.
-    router.push("/classes")
+  const [isSaving, setIsSaving] = useState(false)
+
+  const handleContinue = async () => {
+    setIsSaving(true)
+    try {
+      await fetch("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          classes: extractedClasses.map((c) => ({
+            courseCode: c.code,
+            section: c.section || undefined,
+            days: c.days || undefined,
+            time: c.time || undefined,
+          })),
+        }),
+      })
+    } finally {
+      setIsSaving(false)
+      router.push("/classes")
+    }
   }
 
   const resetUpload = () => {
@@ -470,8 +487,8 @@ export default function UploadSchedulePage() {
 
               {extractedClasses.length > 0 && !isParsing && (
                 <div className="flex justify-end pt-4">
-                  <Button size="lg" onClick={handleContinue}>
-                    Continue to classes
+                  <Button size="lg" onClick={handleContinue} disabled={isSaving}>
+                    {isSaving ? "Saving..." : "Continue to classes"}
                   </Button>
                 </div>
               )}
